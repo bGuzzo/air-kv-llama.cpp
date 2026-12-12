@@ -232,6 +232,17 @@ static void test(void) {
         }
     }
 
+    {
+        common_params kv_params;
+        argv = {"binary_name", "--kv-map", "0,0,2,2"};
+        assert(common_params_parse(argv.size(), list_str_to_char(argv).data(), kv_params, LLAMA_EXAMPLE_SERVER));
+        assert(kv_params.kv_map == std::vector<int32_t>({0, 0, 2, 2}));
+        for (const char * value : {"", "0,", "0,,1", "-1", "1x", "2147483648"}) {
+            argv = {"binary_name", "--kv-map", value};
+            assert(!common_params_parse(argv.size(), list_str_to_char(argv).data(), kv_params, LLAMA_EXAMPLE_SERVER));
+        }
+    }
+
     // non-existence arg in specific example (--draft cannot be used outside llama-speculative)
     argv = {"binary_name", "--draft", "123"};
     assert(false == common_params_parse(argv.size(), list_str_to_char(argv).data(), params, LLAMA_EXAMPLE_EMBEDDING));

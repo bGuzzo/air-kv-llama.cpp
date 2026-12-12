@@ -303,6 +303,12 @@ llama_build_and_test(test-thread-safety.cpp LABEL "main backend"
     ARGS -m "${MODEL_DEST}" -ngl 99 -p "The meaning of life is" -n 128 -c 256 -ub 32 -np 4 -t 2)
 set_tests_properties(test-thread-safety PROPERTIES FIXTURES_REQUIRED generate-models)
 
+if (NOT WIN32 OR NOT BUILD_SHARED_LIBS)
+    llama_build_and_test(test-kv-map.cpp LABEL "model behavior backend" ARGS "${MODEL_DEST}")
+    target_include_directories(test-kv-map PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    set_tests_properties(test-kv-map PROPERTIES FIXTURES_REQUIRED generate-models)
+endif()
+
 llama_build_and_test(test-arg-parser.cpp  LABEL behavior)
 llama_build(test-quantize-target.cpp LINK llama) # requires a Llama fixture
 llama_build_and_test(test-model-resolution.cpp  LABEL behavior)
