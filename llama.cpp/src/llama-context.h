@@ -46,7 +46,8 @@ struct llama_context {
     // init scheduler and compute buffers, reserve worst-case graphs
     llama_context(
             const llama_model & model,
-                  llama_context_params params);
+                  llama_context_params params,
+                  std::vector<int32_t> kv_map);
 
     ~llama_context();
 

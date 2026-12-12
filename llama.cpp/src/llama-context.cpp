@@ -166,9 +166,69 @@ static const llm_fused_op_probe llm_fused_op_conv_2d_dw_probe = {
     /*.n_tokens_per_seq =*/ 1,
 };
 
+static std::vector<int32_t> resolve_kv_map(const llama_model & model, const llama_context_params & params) {
+    if (params.n_kv_map == 0) {
+        return {};
+    }
+    if (!params.kv_map || model.arch != LLM_ARCH_QWEN35 || model.hparams.vocab_only) {
+        throw std::runtime_error("--kv-map requires a dense Qwen3.5 model");
+    }
+    if (params.ctx_type != LLAMA_CONTEXT_TYPE_DEFAULT || params.ctx_other || params.n_rs_seq ||
+            model.split_mode() == LLAMA_SPLIT_MODE_TENSOR) {
+        throw std::runtime_error("--kv-map does not support speculative contexts or tensor split mode");
+    }
+
+    const auto & hparams = model.hparams;
+    std::vector<int32_t> attention;
+    for (uint32_t il = 0; il < hparams.n_layer(); ++il) {
+        if (!hparams.is_recr(il)) {
+            attention.push_back(il);
+        }
+    }
+    if (hparams.swa_type != LLAMA_SWA_TYPE_NONE) {
+        throw std::runtime_error("--kv-map does not support sliding-window attention");
+    }
+    if (params.n_kv_map != attention.size()) {
+        throw std::runtime_error("--kv-map: expected " + std::to_string(attention.size()) + " full-attention indices");
+    }
+
+    std::vector<int32_t> owners(hparams.n_layer(), -1);
+    bool shared = false;
+    for (size_t i = 0; i < attention.size(); ++i) {
+        const int32_t source = params.kv_map[i];
+        const std::string entry = "--kv-map entry " + std::to_string(i) + ": ";
+        if (source < 0 || size_t(source) >= attention.size()) {
+            throw std::runtime_error(entry + "producer index is out of range");
+        }
+        if (size_t(source) > i) {
+            throw std::runtime_error(entry + "producer must not follow its consumer");
+        }
+        if (params.kv_map[source] != source) {
+            throw std::runtime_error(entry + "producer must map to itself");
+        }
+        const int32_t il = attention[i];
+        const int32_t owner = attention[source];
+        if (!hparams.has_kv(owner) || hparams.n_head_kv(il) != hparams.n_head_kv(owner) ||
+                hparams.n_embd_head_k(il) != hparams.n_embd_head_k(owner) ||
+                hparams.n_embd_head_v(il) != hparams.n_embd_head_v(owner)) {
+            throw std::runtime_error(entry + "incompatible producer KV dimensions");
+        }
+        if (il != owner && !model.layers[il].wq) {
+            throw std::runtime_error(entry + "consumer requires separate Q, K and V weights");
+        }
+        owners[il] = owner;
+        shared |= il != owner;
+    }
+    if (!shared) {
+        owners.clear();
+    }
+    return owners;
+}
+
 llama_context::llama_context(
         const llama_model & model,
-              llama_context_params params) :
+              llama_context_params params,
+              std::vector<int32_t> kv_map) :
     model(model),
     cvec(std::make_unique<llama_adapter_cvec>()),
     loras(std::make_unique<llama_adapter_loras>()),
@@ -178,6 +238,8 @@ llama_context::llama_context(
     // TODO warning when creating llama_context with awkward ctx size that is not a power of 2,
     //     may need to be backend-dependent
     LLAMA_LOG_INFO("%s: constructing llama_context\n", __func__);
+
+    cparams.kv_map = std::move(kv_map);
 
     t_start_us = model.t_start_us;
     t_load_us  = model.t_load_us;
@@ -4111,6 +4173,37 @@ size_t llama_context::state_seq_save_file(llama_seq_id seq_id, const char * file
     return res;
 }
 
+// Unmapped contexts retain their existing state format.
+static constexpr uint32_t kv_map_state_magic = 0x6b766d70;
+
+static void state_write_kv_map(llama_io_write_i & io, const std::vector<int32_t> & map) {
+    if (!map.empty()) {
+        const uint32_t count = map.size();
+        io.write(&kv_map_state_magic, sizeof(kv_map_state_magic));
+        io.write(&count, sizeof(count));
+        io.write(map.data(), count * sizeof(map[0]));
+    }
+}
+
+static void state_check_kv_map(llama_io_read_i & io, const std::vector<int32_t> & map) {
+    if (map.empty()) {
+        return;
+    }
+
+    uint32_t magic;
+    uint32_t count;
+    io.read(&magic, sizeof(magic));
+    io.read(&count, sizeof(count));
+    if (magic != kv_map_state_magic || count != map.size()) {
+        throw std::runtime_error("state requires the same --kv-map");
+    }
+    std::vector<int32_t> saved_map(count);
+    io.read(saved_map.data(), count * sizeof(saved_map[0]));
+    if (saved_map != map) {
+        throw std::runtime_error("state requires the same --kv-map");
+    }
+}
+
 size_t llama_context::state_write_data(llama_io_write_i & io) {
     LLAMA_LOG_DEBUG("%s: writing state\n", __func__);
 
@@ -4125,6 +4218,7 @@ size_t llama_context::state_write_data(llama_io_write_i & io) {
 
     if (memory != nullptr) {
         LLAMA_LOG_DEBUG("%s: - writing memory module\n", __func__);
+        state_write_kv_map(io, cparams.kv_map);
         memory->state_write(io);
     }
 
@@ -4151,6 +4245,7 @@ size_t llama_context::state_read_data(llama_io_read_i & io) {
     if (memory) {
         LLAMA_LOG_DEBUG("%s: - reading memory module\n", __func__);
 
+        state_check_kv_map(io, cparams.kv_map);
         memory->state_read(io);
     }
 
@@ -4159,6 +4254,7 @@ size_t llama_context::state_read_data(llama_io_read_i & io) {
 
 size_t llama_context::state_seq_write_data(llama_io_write_i & io, llama_seq_id seq_id, llama_state_seq_flags flags) {
     if (memory) {
+        state_write_kv_map(io, cparams.kv_map);
         memory->state_write(io, seq_id, flags);
     }
 
@@ -4167,6 +4263,7 @@ size_t llama_context::state_seq_write_data(llama_io_write_i & io, llama_seq_id s
 
 size_t llama_context::state_seq_read_data(llama_io_read_i & io, llama_seq_id seq_id, llama_state_seq_flags flags) {
     if (memory) {
+        state_check_kv_map(io, cparams.kv_map);
         memory->state_read(io, seq_id, flags);
     }
 
@@ -4256,6 +4353,7 @@ static void llama_set_param(struct ggml_tensor * tensor, llama_opt_param_filter 
 
 void llama_context::opt_init(struct llama_model * model, struct llama_opt_params lopt_params) {
     GGML_ASSERT(!opt_ctx);
+    GGML_ASSERT(cparams.kv_map.empty() && "--kv-map is for inference only");
     model->hparams.n_ctx_train = lopt_params.n_ctx_train > 0 ? lopt_params.n_ctx_train : n_ctx();
     const uint32_t n_batch     = std::min(this->n_batch(),  model->hparams.n_ctx_train);
     const uint32_t n_ubatch    = std::min(this->n_ubatch(), n_batch);
@@ -4516,6 +4614,8 @@ llama_context_params llama_context_default_params() {
         /*.sampler                     =*/ nullptr,
         /*.n_sampler                   =*/ 0,
         /*.ctx_other                   =*/ nullptr,
+        /*.kv_map                      =*/ nullptr,
+        /*.n_kv_map                    =*/ 0,
     };
 
     return result;
@@ -4581,9 +4681,17 @@ llama_context * llama_init_from_model(
         return nullptr;
     }
 
+    std::vector<int32_t> kv_map;
+    try {
+        kv_map = resolve_kv_map(*model, params);
+    } catch (const std::exception & err) {
+        LLAMA_LOG_ERROR("%s: %s\n", __func__, err.what());
+        return nullptr;
+    }
+
     if (fp8_cache) {
         for (uint32_t il = 0; il < model->hparams.n_layer_all; ++il) {
-            if (!model->hparams.has_kv(il)) {
+            if (!model->hparams.has_kv(il) || (!kv_map.empty() && (il >= kv_map.size() || kv_map[il] != int32_t(il)))) {
                 continue;
             }
 
@@ -4650,7 +4758,7 @@ llama_context * llama_init_from_model(
     }
 
     try {
-        auto * ctx = new llama_context(*model, params);
+        auto * ctx = new llama_context(*model, params, std::move(kv_map));
         const auto & cparams = ctx->get_cparams();
 
         if (cparams.rope_scaling_type == LLAMA_ROPE_SCALING_TYPE_YARN && cparams.rope_freq_scale != model->hparams.rope_freq_scale_train) {

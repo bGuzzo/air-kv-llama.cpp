@@ -1279,6 +1279,14 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
 
 common_init_result::common_init_result(common_params & params, bool model_only) :
     pimpl(new impl{}) {
+    if (!params.kv_map.empty() && (params.speculative.has_dft() || params.speculative.has_synth() ||
+            std::any_of(params.speculative.types.begin(), params.speculative.types.end(), [](common_speculative_type type) {
+                return type != COMMON_SPECULATIVE_TYPE_NONE;
+            }))) {
+        COM_ERR("%s\n", "--kv-map does not support speculative decoding");
+        return;
+    }
+
     auto mparams = common_model_params_to_llama(params);
     auto cparams = common_context_params_to_llama(params);
 
@@ -1780,6 +1788,8 @@ struct llama_context_params common_context_params_to_llama(const common_params &
 
     cparams.type_k = params.cache_type_k;
     cparams.type_v = params.cache_type_v;
+    cparams.kv_map = params.kv_map.data();
+    cparams.n_kv_map = params.kv_map.size();
 
     cparams.moe_cache_size      = params.moe_cache_size;
     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;

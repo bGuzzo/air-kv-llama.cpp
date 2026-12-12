@@ -14,6 +14,7 @@
 #include "preset.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cinttypes>
 #include <climits>
 #include <cmath>
@@ -2455,6 +2456,27 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
             params.cache_type_v = kv_cache_type_from_str(value);
         }
     ).set_env("LLAMA_ARG_CACHE_TYPE_V"));
+    add_opt(common_arg(
+        {"--kv-map"}, "MAP",
+        "experimental dense Qwen3.5 KV sharing (comma-separated full-attention producer indices)",
+        [](common_params & params, const std::string & value) {
+            std::vector<int32_t> map;
+            const char * end = value.data() + value.size();
+            for (const char * begin = value.data();;) {
+                int32_t index;
+                const auto parsed = std::from_chars(begin, end, index);
+                if (parsed.ec != std::errc{} || index < 0 || (parsed.ptr != end && *parsed.ptr != ',')) {
+                    throw std::invalid_argument("expected a comma-separated list of non-negative integers");
+                }
+                map.push_back(index);
+                if (parsed.ptr == end) {
+                    break;
+                }
+                begin = parsed.ptr + 1;
+            }
+            params.kv_map = std::move(map);
+        }
+    ).set_examples({LLAMA_EXAMPLE_CLI, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_PERPLEXITY}));
     add_opt(common_arg(
         {"--hellaswag"},
         "compute HellaSwag score over random tasks from datafile supplied with -f",

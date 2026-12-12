@@ -3521,40 +3521,48 @@ ggml_tensor * llm_graph_context::build_attn(
         ggml_tensor * sinks,
         ggml_tensor * v_mla, // TODO: remove
             float     kq_scale,
-            int       il) const {
+            int       il,
+            int       il_kv) const {
     GGML_ASSERT(v_mla == nullptr);
+    GGML_ASSERT((k_cur == nullptr) == (v_cur == nullptr));
+    il_kv = il_kv < 0 ? il : il_kv;
 
-    if (inp->self_k_rot[il]) {
-        q_cur = llama_mul_mat_hadamard(ctx0, q_cur, inp->self_k_rot[il]);
-        k_cur = llama_mul_mat_hadamard(ctx0, k_cur, inp->self_k_rot[il]);
+    if (inp->self_k_rot[il_kv]) {
+        q_cur = llama_mul_mat_hadamard(ctx0, q_cur, inp->self_k_rot[il_kv]);
+        if (k_cur) {
+            k_cur = llama_mul_mat_hadamard(ctx0, k_cur, inp->self_k_rot[il_kv]);
+        }
     }
 
-    if (inp->self_v_rot[il]) {
-        v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il]);
+    if (v_cur && inp->self_v_rot[il_kv]) {
+        v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il_kv]);
     }
 
     const auto * mctx_cur = inp->mctx;
 
-    build_attn_scale_kv_inputs(ctx0, mctx_cur, k_cur, v_cur, il);
+    build_attn_scale_kv_inputs(ctx0, mctx_cur, k_cur, v_cur, il_kv);
 
     // these nodes are added to the graph together so that they are not reordered
     // by doing so, the number of splits in the graph is reduced
     // expand k later to enable rope fusion which directly writes into k-v cache
     ggml_build_forward_expand(gf, q_cur);
-    ggml_build_forward_expand(gf, v_cur);
-    ggml_build_forward_expand(gf, k_cur);
+    if (k_cur) {
+        ggml_build_forward_expand(gf, v_cur);
+        ggml_build_forward_expand(gf, k_cur);
+    }
 
     ggml_tensor * q = q_cur;
     ggml_tensor * k;
     ggml_tensor * v;
 
     if (cparams.training) {
+        GGML_ASSERT(k_cur && v_cur);
         GGML_ASSERT(mctx_cur->get_n_kv() == n_tokens);
 
         k = k_cur;
         v = v_cur;
     } else {
-        {
+        if (k_cur) {
             const auto & k_idxs = inp->get_k_idxs();
             const auto & v_idxs = inp->get_v_idxs();
 
@@ -3562,19 +3570,19 @@ ggml_tensor * llm_graph_context::build_attn(
             ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
         }
 
-        k = mctx_cur->get_k(ctx0, il);
-        v = mctx_cur->get_v(ctx0, il);
+        k = mctx_cur->get_k(ctx0, il_kv);
+        v = mctx_cur->get_v(ctx0, il_kv);
     }
 
     const auto & kq_mask = inp->self_attn_mask.raw;
     const auto & kv_rows = inp->self_attn_mask.rows;
 
     ggml_tensor * cur = build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, 0, kq_scale, il,
-            mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
+            mctx_cur->get_k_scale(il_kv), mctx_cur->get_v_scale(il_kv));
     cb(cur, "kqv_out", il);
 
-    if (inp->self_v_rot[il]) {
-        cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot[il]);
+    if (inp->self_v_rot[il_kv]) {
+        cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot[il_kv]);
     }
 
     if (wo) {

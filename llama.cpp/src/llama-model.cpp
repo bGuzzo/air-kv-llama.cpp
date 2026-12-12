@@ -3196,6 +3196,11 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params, 
                             /* filter_recr       */ std::move(filter_recr),
                             /* filter_idx        */ std::move(filter_idx));
                     } else {
+                        if (!cparams.kv_map.empty()) {
+                            filter_attn = [&](uint32_t il) {
+                                return il < cparams.kv_map.size() && cparams.kv_map[il] == int32_t(il);
+                            };
+                        }
                         res = new llama_memory_hybrid(
                             /* model             */ *this,
                             /* no_alloc          */ params.no_alloc,
