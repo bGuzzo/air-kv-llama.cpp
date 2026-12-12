@@ -6,7 +6,11 @@ llama_add_compile_flags()
 
 # llama
 
-file(GLOB LLAMA_MODELS_SOURCES "models/*.cpp")
+set(LLAMA_MODELS_SOURCES
+    models/clip.cpp
+    models/delta-net-base.cpp
+    models/qwen35.cpp
+)
 
 set(LLAMA_CORE_SOURCES
     llama.cpp

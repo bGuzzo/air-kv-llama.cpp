@@ -175,4 +175,4 @@ docker run --device /dev/dri/renderD128:/dev/dri/renderD128 --device /dev/dri/ca
 
 *Notes:*
 - Docker has been tested successfully on native Linux. WSL support has not been verified yet.
-- You may need to install Intel GPU driver on the **host** machine *(Please refer to the [Linux configuration](./backend/SYCL.md#linux) for details)*.
+- You may need to install Intel GPU driver on the **host** machine *(Please refer to the [Linux configuration](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/SYCL.md#linux) for details)*.

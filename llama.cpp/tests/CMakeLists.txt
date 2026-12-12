@@ -190,7 +190,8 @@ if (NOT WIN32 OR NOT BUILD_SHARED_LIBS)
     llama_build_and_test(test-grammar-integration.cpp  LABEL behavior)
     llama_build_and_test(test-llama-grammar.cpp  LABEL behavior  LINK llama)
     llama_build_and_test(test-batch-alloc.cpp  LABEL behavior  LINK llama)
-    llama_build_and_test(test-kv-cache.cpp LABEL behavior)
+    # This test uses other architectures to check cache layouts not used by Qwen3.5.
+    llama_build(test-kv-cache.cpp)
     target_include_directories(test-kv-cache PRIVATE ${PROJECT_SOURCE_DIR}/src)
     llama_build_and_test(test-chat.cpp  LABEL behavior  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     target_include_directories(test-chat PRIVATE ${PROJECT_SOURCE_DIR}/tools/server)
@@ -232,22 +233,6 @@ endif()
 llama_build(test-llama-archs.cpp)
 if (GGML_CPU AND (NOT WIN32 OR NOT BUILD_SHARED_LIBS))
     llama_build(test-fp8.cpp)
-    set(FP8_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-models-fp8")
-    file(MAKE_DIRECTORY "${FP8_MODEL_DIR}")
-    llama_test(test-llama-archs NAME test-generate-fp8-models LABEL "main behavior backend"
-        ARGS -a llama -s 1 -o "${FP8_MODEL_DIR}")
-    set_tests_properties(test-generate-fp8-models PROPERTIES FIXTURES_SETUP fp8-models)
-    llama_test(test-fp8 NAME test-fp8-requantize LABEL "main behavior backend"
-        ARGS --models "${FP8_MODEL_DIR}")
-    set(FP8_KV_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-models-fp8-kv")
-    file(MAKE_DIRECTORY "${FP8_KV_MODEL_DIR}")
-    llama_test(test-llama-archs NAME test-generate-fp8-kv-models LABEL "main behavior backend"
-        ARGS -a "^(llama|gemma3)$" -s 1 -o "${FP8_KV_MODEL_DIR}")
-    set_tests_properties(test-generate-fp8-kv-models PROPERTIES FIXTURES_SETUP fp8-kv-models)
-    llama_test(test-fp8 NAME test-fp8-kv LABEL "main behavior backend"
-        ARGS --models "${FP8_KV_MODEL_DIR}" --kv)
-    set_tests_properties(test-fp8-requantize PROPERTIES FIXTURES_REQUIRED fp8-models)
-    set_tests_properties(test-fp8-kv PROPERTIES FIXTURES_REQUIRED fp8-kv-models)
 endif()
 
 set(MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-models/")
@@ -257,33 +242,16 @@ llama_test(
     test-llama-archs
     NAME test-generate-models
     LABEL "main behavior backend"
-    ARGS -o "${MODEL_DIR}"
+    ARGS -a qwen35 -o "${MODEL_DIR}"
 )
 set_tests_properties(test-generate-models PROPERTIES
     FIXTURES_SETUP generate-models
 )
 
-# Target model for test-speculative-rejection-sampling
-set(SPEC_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-speculative-models/target")
-file(MAKE_DIRECTORY "${SPEC_TARGET_DIR}")
-llama_test(
-    test-llama-archs
-    NAME test-generate-speculative-target
-    LABEL main
-    ARGS -a llama -s 999 -o "${SPEC_TARGET_DIR}"
-)
-set_tests_properties(
-    test-generate-speculative-target
-    PROPERTIES FIXTURES_SETUP speculative-model
-)
+# The upstream speculative fixture requires the removed Llama graph.
+llama_build(test-speculative-rejection-sampling.cpp)
 
-# To avoid recreating the model use the fixture exclude any option:
-# -FA "^speculative-model$"
-llama_build_and_test(test-speculative-rejection-sampling.cpp ARGS
-    -m "${SPEC_TARGET_DIR}/llama-dense.gguf")
-set_tests_properties(test-speculative-rejection-sampling PROPERTIES FIXTURES_REQUIRED speculative-model)
-
-# Test context state handling across all architectures, using the generated dummy models
+# Test context state with a generated dense Qwen3.5 model.
 llama_test(
     test-llama-context
     LABEL "main behavior backend"
@@ -330,33 +298,13 @@ llama_build_and_test(
     LABEL behavior
 )
 
-if (NOT ${CMAKE_SYSTEM_PROCESSOR} MATCHES "s390x")
-    set(MODEL_NAME "stories15M-q4_0.gguf")
-    set(MODEL_HASH "SHA256=66967fbece6dbe97886593fdbb73589584927e29119ec31f08090732d1861739")
-else()
-    set(MODEL_NAME "stories15M-be.Q4_0.gguf")
-    set(MODEL_HASH "SHA256=9aec857937849d976f30397e97eb1cabb53eb9dcb1ce4611ba8247fb5f44c65d")
-endif()
-set(MODEL_DEST "${CMAKE_BINARY_DIR}/${MODEL_NAME}")
-
-add_test(NAME test-download-model COMMAND ${CMAKE_COMMAND}
-    -DREPO=ggml-org-dev/stories15M
-    -DDEST=${MODEL_DEST}
-    -DNAME=${MODEL_NAME}
-    -DHASH=${MODEL_HASH}
-    -P ${PROJECT_SOURCE_DIR}/cmake/download-models.cmake
-)
-set_tests_properties(test-download-model PROPERTIES FIXTURES_SETUP test-download-model)
-
-# the context state cases against a real model, the sweep above uses the generated dummy ones
-llama_test(test-llama-context  NAME test-llama-context-model  LABEL "model behavior backend"  ARGS -m "${MODEL_DEST}")
-set_tests_properties(test-llama-context-model PROPERTIES FIXTURES_REQUIRED test-download-model)
-
-llama_build_and_test(test-thread-safety.cpp  LABEL "main backend"  ARGS -m "${MODEL_DEST}" -ngl 99 -p "The meaning of life is" -n 128 -c 256 -ub 32 -np 4 -t 2)
-set_tests_properties(test-thread-safety PROPERTIES FIXTURES_REQUIRED test-download-model)
+set(MODEL_DEST "${MODEL_DIR}/qwen35-dense.gguf")
+llama_build_and_test(test-thread-safety.cpp LABEL "main backend"
+    ARGS -m "${MODEL_DEST}" -ngl 99 -p "The meaning of life is" -n 128 -c 256 -ub 32 -np 4 -t 2)
+set_tests_properties(test-thread-safety PROPERTIES FIXTURES_REQUIRED generate-models)
 
 llama_build_and_test(test-arg-parser.cpp  LABEL behavior)
-llama_build_and_test(test-quantize-target.cpp  LABEL "main behavior backend"  LINK llama)
+llama_build(test-quantize-target.cpp LINK llama) # requires a Llama fixture
 llama_build_and_test(test-model-resolution.cpp  LABEL behavior)
 # the test serves its repos from an httplib server, and the library links it privately
 target_link_libraries(test-model-resolution PRIVATE cpp-httplib)
@@ -413,7 +361,7 @@ llama_build_and_test(test-mtmd-c-api.c  LABEL behavior  LINK mtmd)
 
 llama_build_and_test(test-mtmd-impl.cpp  LABEL behavior  LINK mtmd llama-common)
 
-llama_build_and_test(test-mtmd-model.cpp  LABEL "behavior backend"  LINK mtmd)
+llama_build(test-mtmd-model.cpp LINK mtmd) # requires Llama and Qwen2-VL fixtures
 
 # GGUF model data fetcher library for tests that need real model metadata
 # Only compile when cpp-httplib has SSL support (CPPHTTPLIB_OPENSSL_SUPPORT)

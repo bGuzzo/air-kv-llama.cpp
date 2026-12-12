@@ -15,6 +15,7 @@
 *.gguf.json
 *.lastModified
 *.log
+!/benches/dgx-spark/run-aime-120b-t8-x8-high.log
 *.metallib
 *.o
 *.so
@@ -44,6 +45,7 @@
 /tags
 /.build/
 /build*
+!/build-xcframework.sh
 /release
 /debug
 /libllama.so

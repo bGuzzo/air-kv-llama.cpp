@@ -3826,6 +3826,7 @@ void llama_quant_free(const quantize_state_impl * qs) {
 
 llama_model * llama_quant_model_from_metadata(const llama_quant_model_desc * desc) {
     struct llama_model_params mparams = llama_model_default_params();
+    mparams.vocab_only = true; // only the model descriptor is needed
     const auto arch = llm_arch_from_string(desc->architecture);
     auto * model = llama_model_create(arch, mparams);
     model->arch = arch;

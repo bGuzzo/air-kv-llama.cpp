@@ -115,7 +115,7 @@ This provides BLAS acceleration using only the CPU. Make sure to have OpenBLAS i
 
 ### BLIS
 
-Check [BLIS.md](./backend/BLIS.md) for more information.
+Check [BLIS.md](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/BLIS.md) for more information.
 
 ### AMD AOCL-BLAS
 
@@ -129,7 +129,7 @@ cmake -B build -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=AOCL_mt -DBLAS_INCLUDE_DIRS="${
 cmake --build build --config Release
 ```
 
-Full steps, threading notes, and a fallback for older CMake: [AOCL.md](./backend/AOCL.md).
+Full steps, threading notes, and a fallback for older CMake: [AOCL.md](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/AOCL.md).
 
 ### Intel oneMKL
 
@@ -168,7 +168,7 @@ SYCL is a higher-level programming model to improve programming productivity on 
 
 llama.cpp based on SYCL is used to **support Intel GPU** (Data Center Max series, Flex series, Arc series, Built-in GPU and iGPU).
 
-For detailed info, please refer to [llama.cpp for SYCL](./backend/SYCL.md).
+For detailed info, please refer to [llama.cpp for SYCL](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/SYCL.md).
 
 ## CUDA
 
@@ -179,7 +179,7 @@ You may find the official downloads here: [NVIDIA developer site](https://develo
 
 
 #### Compile and run inside a Fedora Toolbox Container
-We also have a [guide](./backend/CUDA-FEDORA.md) for setting up CUDA toolkit in a Fedora [toolbox container](https://containertoolbx.org/).
+We also have a [guide](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/CUDA-FEDORA.md) for setting up CUDA toolkit in a Fedora [toolbox container](https://containertoolbx.org/).
 
 **Recommended for:**
 - ***Necessary*** for users of [Atomic Desktops for Fedora](https://fedoraproject.org/atomic-desktops/); such as: [Silverblue](https://fedoraproject.org/atomic-desktops/silverblue/) and [Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/).
@@ -653,7 +653,7 @@ llm_load_tensors:       CANN model buffer size = 13313.00 MiB
 llama_init_from_model:       CANN compute buffer size =  1260.81 MiB
 ```
 
-For detailed info, such as model/device supports, CANN install, please refer to [llama.cpp for CANN](./backend/CANN.md).
+For detailed info, such as model/device supports, CANN install, please refer to [llama.cpp for CANN](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/CANN.md).
 
 ## ZenDNN
 
@@ -685,7 +685,7 @@ You can test with:
 ./build/bin/llama-cli -m PATH_TO_MODEL -p "Building a website can be done in 10 steps:" -n 50
 ```
 
-For detailed information about hardware support, setup instructions, and performance optimization, refer to [llama.cpp for ZenDNN](./backend/ZenDNN.md).
+For detailed information about hardware support, setup instructions, and performance optimization, refer to [llama.cpp for ZenDNN](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/ZenDNN.md).
 
 ## Arm® KleidiAI™
 KleidiAI provides optimized Arm CPU microkernels used by the ggml CPU backend. Enabling it at build time makes those kernels available; it does not force every operation to use KleidiAI. At runtime, llama.cpp selects the best compatible CPU kernel from the detected CPU features, tensor type, operation shape, and active backend priority.
@@ -786,7 +786,7 @@ If the CPU does not support the required SME-family capability for a bundled ker
 ## OpenCL
 
 This provides GPU acceleration through OpenCL on recent Adreno GPU.
-More information about OpenCL backend can be found in [OPENCL.md](./backend/OPENCL.md) for more information.
+More information about OpenCL backend can be found in [OPENCL.md](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/OPENCL.md) for more information.
 
 ### Android
 
@@ -875,7 +875,7 @@ ninja
 
 ## Android
 
-To read documentation for how to build on Android, [click here](./android.md)
+To read documentation for how to build on Android, [click here](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/android.md)
 
 ## WebGPU
 
@@ -926,7 +926,7 @@ Then build as above, but with `wasi-sdk-p3.cmake` / `--target=wasm32-wasip3`, `-
 
 ## IBM Z & LinuxONE
 
-To read documentation for how to build on IBM Z & LinuxONE, [click here](./build-s390x.md)
+To read documentation for how to build on IBM Z & LinuxONE, [click here](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/build-s390x.md)
 
 ## OpenVINO
 
@@ -937,11 +937,11 @@ Use this backend when you want to:
 - Accelerate execution across Intel CPU, GPU and NPU with one runtime, selected at run time with `GGML_OPENVINO_DEVICE`. OpenVINO is the only backend with support for Intel NPU.
 - Let the runtime repack weights: GGUF quantized weights are repacked, or re-quantized where needed, to match OpenVINO's optimized low-bit kernels.
 
-For build instructions and usage examples, refer to [OPENVINO.md](backend/OPENVINO.md).
+For build instructions and usage examples, refer to [OPENVINO.md](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/OPENVINO.md).
 
 ## Hexagon
 
-Check [README.md](./backend/snapdragon/README.md) for target specific build and run info.
+Check [README.md](https://github.com/ggml-org/llama.cpp/blob/8ea3a8cca4b68d767486c86d16d291d6884ffcd3/docs/backend/snapdragon/README.md) for target specific build and run info.
 
 ---
 ## Notes about GPU-accelerated backends
