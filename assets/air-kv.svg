@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Shared KV cache">
+  <rect width="40" height="40" rx="9" fill="#101826"/>
+  <path d="M13 14v5h14v-5m-7 5v7" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="9" y="8" width="8" height="6" rx="2" fill="#e0f2fe"/>
+  <rect x="23" y="8" width="8" height="6" rx="2" fill="#e0f2fe"/>
+  <rect x="12" y="26" width="16" height="7" rx="2" fill="#38bdf8"/>
+</svg>
