@@ -69,7 +69,9 @@ For the 4B model, use the command below. Do not reuse the six-entry 0.8B map. Th
 
 ## Choose a KV map
 
-Map entries are zero-based **full-attention** layer indices, not physical transformer layer numbers. A producer points to itself. A consumer points to an earlier producer. DeltaNet layers do not appear in the map and still have their own state.
+Map entries are zero-based **full-attention** layer indices, not physical transformer layer numbers.
+A producer points to itself. A consumer points to an earlier producer.
+DeltaNet layers do not appear in the map and still have their own state.
 
 | Strategy | 0.8B / 2B (6 attention layers) | 4B / 9B (8 attention layers) |
 |---|---|---|
@@ -114,13 +116,6 @@ curl -fsS http://127.0.0.1:8080/health
 curl -fsS http://127.0.0.1:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"What is the KV cache?"}],"max_tokens":32}'
-```
-
-Run the focused tests, which generate their own small GGUF:
-
-```bash
-cmake --build build --parallel --target test-arg-parser test-llama-archs test-llama-context test-kv-map
-ctest --test-dir build --output-on-failure -R '^test-(kv-map|arg-parser|llama-context)$'
 ```
 
 ### KV sharing benchmark
