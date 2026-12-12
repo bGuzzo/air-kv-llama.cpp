@@ -1,0 +1,6 @@
+/build*/
+/gguf_models/
+/benchmarks/
+/.cache/
+.DS_Store
+wikitext*
