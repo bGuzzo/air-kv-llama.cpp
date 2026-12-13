@@ -26,6 +26,18 @@ Upstream base: [`8ea3a8cca`](https://github.com/ggml-org/llama.cpp/commit/8ea3a8
 
 WikiText-2 perplexity per KV map (one 4K chunk, FP16 K/V). Lower is better. The bigger the model, the better it holds up: at `first-4` the 0.8B is 4.7× its baseline, the 9B just 1.5×.
 
+---
+
+## Repository structure
+
+```text
+air-kv-llama.cpp/
+├── llama.cpp/        the llama.cpp fork
+├── src/              benchmark scripts
+├── assets/           images used by this README
+└── README.md
+```
+
 ## Build and run
 
 Run these commands from the `air-kv-llama.cpp/` repo root, not from the nested `llama.cpp/` source folder. The binaries go in `./build/bin/` and the local GGUF stays in `./gguf_models/`. You need CMake and the Xcode Command Line Tools.

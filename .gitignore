@@ -3,4 +3,6 @@
 /benchmarks/
 /.cache/
 .DS_Store
-wikitext*
+wikitext-2-raw
+
+AGENTS.md
