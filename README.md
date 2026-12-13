@@ -1,4 +1,4 @@
-# Air KV <img src="assets/air-kv.svg" alt="Shared KV cache" width="28" />
+# Air-KV
 
 ```text
  █████╗ ██╗██████╗       ██╗  ██╗██╗   ██╗
@@ -148,6 +148,7 @@ Compare the `Final estimate: PPL` lines. Lower is better. This checks quality, n
    ```
 
 3. [Qwen3.5 attention](llama.cpp/src/models/qwen35.cpp#L305-L328) builds Q, K, and V for producers. Consumers use only their own Q-plus-gate projection. Each consumer still applies its own [attention gate and output projection](llama.cpp/src/models/qwen35.cpp#L369-L385).
+
 4. [The attention graph](llama.cpp/src/llama-graph.cpp#L3564-L3574) writes only when the layer made new K/V. All layers read the cache selected by `il_kv`:
 
    ```cpp
@@ -163,6 +164,6 @@ Compare the `Final estimate: PPL` lines. Lower is better. This checks quality, n
    v = mctx_cur->get_v(ctx0, il_kv);
    ```
 
-**Limits:** `--kv-map` is for inference. It does not support speculative decoding, tensor split mode, or fused QKV weights on a consumer layer. Restore saved state only with the same map. Rebuild API clients against this fork because the context parameters changed.
+**Limits:** `--kv-map` is for inference. It does not support speculative decoding, tensor split mode, or fused QKV weights on a consumer layer.
 
-**Verified on Apple M4:** Qwen3.5-0.8B and 4B generation and standalone perplexity checks. A live server chat request also passed on the 0.8B model with a 4K context, pair sharing, and Q8 KV. The 2B and 9B models and the full benchmark matrix are not yet tested.
+**Verified on Apple M4:** Qwen3.5-0.8B, 4B and 9B generation and standalone perplexity checks. 
